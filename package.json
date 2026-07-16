@@ -1,0 +1,30 @@
+{
+  "name": "demoqa-book-store-tests",
+  "version": "1.0.0",
+  "description": "Playwright + TypeScript UI & API test automation framework for the DemoQA Book Store application",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --project=ui",
+    "test:api": "playwright test --project=api",
+    "test:headed": "playwright test --project=ui --headed",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucashdoa/demoqa-tests.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/lucashdoa/demoqa-tests/issues"
+  },
+  "homepage": "https://github.com/lucashdoa/demoqa-tests#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.61.1",
+    "@types/node": "^26.1.1",
+    "typescript": "^7.0.2"
+  }
+}
