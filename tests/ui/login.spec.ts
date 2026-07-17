@@ -3,7 +3,7 @@ import { LoginPage } from '../../pages/LoginPage.js';
 import { ProfilePage } from '../../pages/ProfilePage.js';
 
 // TC9 — Login (/login): successful login with valid credentials.
-test('TC9 - successful login with valid credentials redirects to profile', async ({
+test('TC9 - successful login with valid credentials redirects to profile', { tag: '@smoke' }, async ({
   page,
   testUser,
 }) => {

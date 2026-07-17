@@ -8,19 +8,15 @@ A Playwright + TypeScript framework covering **UI** and **API** test automation 
 
 ### Purpose
 
-This repository demonstrates a maintainable, well-documented UI + API automation
-framework built against a real, publicly available application, following the standard
-QA lifecycle: **explore → design test cases → automate the highest-value subset**.
+A UI + API automation framework built against a real, public application, following the
+standard QA lifecycle: **explore → design test cases → automate the highest-value
+subset**.
 
 ### Scope
 
-Test design started with manual exploration of the live application and its API,
-producing a 39-case catalogue (20 UI, 19 API) in
-[`test-plan-and-test-cases.xlsx`](./test-plan-and-test-cases.xlsx), with a companion
-[`test-execution-report.docx`](./test-execution-report.docx) for manual-execution
-sign-off. This repository automates all **13 Critical** and **14 High**-priority cases
-from that catalogue — the ones considered non-negotiable, or highest-value, for release
-confidence:
+Exploration of the app and API, performed by both me and the AI assistant (Claude Code with model Sonnet 4.6), produced a 39-case catalogue (20 UI, 19 API)
+documented in [`Test Plan and Test Cases`](https://docs.google.com/spreadsheets/d/1OTyspuK5hgdinetkSSXM_rhM7glcaxED/edit?gid=1648128230#gid=1648128230). The critical and high priority tests were reviewed and manually executed before starting any automation work. Check the [`Test Execution Report`](https://docs.google.com/document/d/1gCixrqMmS8uzxZtXGGmAld1WYClJCkYY/edit?usp=sharing&ouid=111761604274586771404&rtpof=true&sd=true) for execution status (passed/failed) and screenshot evidence. All **13
+Critical** and **14 High**-priority cases from that catalogue are automated here:
 
 | Layer | Test Case | Priority | Spec file | What it verifies |
 |---|---|---|---|---|
@@ -52,18 +48,17 @@ confidence:
 | API | TC36 | Critical | `tests/api/bookstore.spec.ts` | `POST /BookStore/v1/Books` rejects requests without a valid token |
 | API | TC37 | High | `tests/api/bookstore.spec.ts` | `DELETE /BookStore/v1/Book` removes a single book from the collection |
 
-**Out of scope for automation:** the `/register` UI flow is gated by a live Google
-reCAPTCHA widget and cannot be reliably automated; test users are instead provisioned
-directly through `POST /Account/v1/User`, which has no CAPTCHA. This is documented as a
-risk (R1) in the test plan.
+**Out of scope:** `/register` is gated by a live Google reCAPTCHA widget, so it isn't
+automated — test users are provisioned via `POST /Account/v1/User` instead (no CAPTCHA).
+Documented as Risk R1 in the test plan. Also, Medium and Low priority tests were left out for this initial solution due to time constraints.
 
 ## Technical Decisions
 
 ### Tools & libraries
 
 - **[Playwright Test](https://playwright.dev/)** for both UI (`page`) and API
-  (`request`/`APIRequestContext`) automation — one test runner, one config, one
-  reporting pipeline, instead of stitching together a separate HTTP client.
+  (`request`/`APIRequestContext`) — one runner, one config, one report, instead of a
+  separate HTTP client.
 - **TypeScript** for compile-time safety on API response shapes and page objects.
 
 ### Framework architecture
@@ -79,79 +74,48 @@ tests/
   api/       API specs, one file per resource
 ```
 
-`tests/` holds only spec files. Everything specs depend on — page objects, API
-clients, fixtures, types, test-data utilities — lives in its own top-level directory
-rather than a catch-all `src/`, so each concern is easy to find and `tests/` stays a
-pure test-script directory.
+`tests/` holds only spec files; everything else lives in its own top-level directory
+instead of a catch-all `src/`, so each concern is easy to find.
 
 ### Design patterns
 
-- **Page Object Model** for the UI layer: every page exposes locators and small
-  behaviours (`login()`, `addToCollection()`), keeping selectors in one place. DemoQA
-  reuses the same HTML `id` on multiple elements (e.g. `userName-value` appears on
-  every book-detail field, `submit` is shared by Logout/Delete Account/Delete All
-  Books). Page objects scope locators to a parent wrapper or use accessible role/name
-  instead of raw `id` selectors so tests stay resilient to this.
-- **Facade / Adapter** over the raw HTTP layer: `AccountApiClient` and
-  `BookStoreApiClient` are thin wrappers, not a full SDK — each method maps 1:1 to an
-  endpoint and returns the raw Playwright `APIResponse`, so tests assert on status code
-  and body independently. This matters because DemoQA's `GenerateToken`/`Authorized`
-  endpoints return **HTTP 200 even on failed auth** (`status: "Failed"` in the body) — a
-  hidden-status-in-body quirk that a "throw on non-2xx" client would mask.
+- **Page Object Model**: every page exposes locators and small behaviours (`login()`,
+  `addToCollection()`), keeping selectors in one place. DemoQA reuses the same HTML `id`
+  on multiple elements (e.g. `userName-value` on every book-detail field, `submit`
+  shared by Logout/Delete Account/Delete All Books), so page objects scope locators to a
+  parent wrapper or use accessible role/name instead of raw `id`.
+- **Facade / Adapter**: `AccountApiClient`/`BookStoreApiClient` are thin wrappers, not a
+  full SDK — each method maps 1:1 to an endpoint and returns the raw `APIResponse`, so
+  tests assert on status and body independently. This matters because
+  `GenerateToken`/`Authorized` return **HTTP 200 even on failed auth** (`status:
+  "Failed"` in the body) — a "throw on non-2xx" client would mask that.
 - **Dependency Injection via Playwright fixtures** (`fixtures/index.ts`): `test.extend()`
-  acts as the DI container. Instead of a test `new`-ing up an `AccountApiClient` or
-  `LoginPage` itself, it declares what it needs as destructured fixture parameters
-  (`async ({ accountApi, testUser }, ...) => {}`) and Playwright resolves, constructs,
-  and injects each dependency on demand — tests stay decoupled from *how* a collaborator
-  is built, only *that* it's available. The same mechanism gives every fixture a
-  guaranteed teardown phase (the code after `await use(...)`), which is what makes
-  cleanup reliable regardless of pass/fail:
+  is the DI container. A test declares what it needs as destructured parameters (`async
+  ({ accountApi, testUser }, ...) => {}`) instead of constructing an `AccountApiClient`
+  or `LoginPage` itself; Playwright resolves and injects each one, and guarantees
+  teardown via the code after `await use(...)`.
   - `accountApi` / `bookStoreApi` — API clients bound to the run's `request` context.
-  - `testUser` — provisions a unique user via the API before the test and deletes it
-    afterward, regardless of pass/fail. This is how UI tests get valid credentials
-    without touching the CAPTCHA-gated register form. It doubles as an **Object Mother**:
-    tests ask for a ready-to-use, fully authenticated user rather than assembling one
-    from lower-level API calls themselves.
-  - `loggedInPage` — a `page` that is already logged in and sitting on `/profile`,
-    removing login boilerplate from tests that only care about post-login behaviour.
-- **Factory functions** for test data (`utils/testData.ts`): `uniqueUsername()` and
-  `validPassword()` generate fresh, collision-free values on every call (DemoQA rejects
-  reused usernames with a 409 and enforces password complexity), so tests never share
-  or hardcode credentials that could collide across parallel runs.
-- **Two Playwright projects**, `ui` and `api`, sharing one config: `ui` launches
-  Chromium, `api` never launches a browser (Playwright only instantiates fixtures a
-  test actually uses), so the API suite runs in seconds.
-- **Data-driven assertions over hardcoded fixtures**: where practical, tests fetch
-  ground truth from the API (e.g. the full catalogue, or a specific ISBN's fields) and
-  assert the UI/another endpoint matches it, rather than hardcoding book titles/authors
-  that could drift if DemoQA's seed data changes.
+  - `testUser` — provisions a unique user via the API and deletes it afterward
+    regardless of pass/fail, so UI tests get valid credentials without the
+    CAPTCHA-gated register form. Doubles as an **Object Mother**: tests get a
+    ready-to-use user instead of assembling one from lower-level calls.
+  - `loggedInPage` — a `page` already logged in and sitting on `/profile`, removing
+    login boilerplate.
+- **Factory functions** for test data (`utils/testData.ts`): `uniqueUsername()`/
+  `validPassword()` generate fresh, collision-free values per call (DemoQA rejects
+  reused usernames with 409 and enforces password complexity), so tests never share or
+  hardcode credentials.
+- **Two Playwright projects**, `ui` and `api`, one config: `ui` launches Chromium, `api`
+  never launches a browser (fixtures are only instantiated on demand), so the API suite
+  runs in seconds.
+- **Data-driven assertions**: where practical, tests fetch ground truth from the API
+  (e.g. the catalogue, or a specific ISBN's fields) and assert against it, rather than
+  hardcoding book titles/authors that could drift if the seed data changes.
 
-### Assumptions & noteworthy quirks
+### Assumptions
 
-- The book catalogue is shared, public, seed data — tests avoid mutating it and only
-  create/delete their own throwaway users and collection entries.
-- `POST /BookStore/v1/Books` requires the ISBN to not already exist in the target
-  user's collection; each test uses a freshly created user, so this can't collide
-  across runs.
-- The "Add to collection" button fires an async `POST /BookStore/v1/Books` that can be
-  aborted by an immediate navigation; `BookDetailPage.addToCollection()` waits for that
-  response before returning.
-- The logout button's accessible name is inconsistently "Logout" (empty collection) vs.
-  "Log out" (non-empty collection) depending on app state — `ProfilePage.logoutButton`
-  matches both via a case-insensitive regex.
-- The book detail page's "Website" field is styled to look like a link but is plain
-  text, not an anchor tag — it's asserted as a text value, not a `link` role.
-- `POST /Account/v1/Authorized` reports `false` for a brand-new user's correct
-  credentials until a token has been generated for that user at least once via
-  `POST /Account/v1/GenerateToken` — checked by requesting a token before Authorized in
-  the test flow (the `testUser` fixture already does this as part of setup).
-- Deleting a book (or all books) from `/profile` succeeds server-side immediately
-  (verified via the underlying `DELETE` response), but the table only re-renders after
-  a page reload, not in-place. `ProfilePage.deleteBook()`/`deleteAllBooks()` account for
-  this. Likewise, a book added to a user's collection via the API *after* that user is
-  already logged in in the browser won't appear in `/profile` even after navigating
-  there again — the UI seeds its book list from state captured at login. Tests that add
-  books via the API always do so before logging in through the UI.
+- Parallel execution was implemented with AI assistance but was not thoroughly reviewed. It seems to not be causing flakyness but it would be worth to double check if it was a priority for the exercise solution and if there was more time to work on it.
+- Same thing as above for CI execution. Initial implementation was done with AI-assistance but was not thoroughly tested and reviewed since it was not mentioned as a priority in the exercise description. m state captured at login — tests add books before logging in through the UI.
 
 ## Execution Instructions
 
@@ -162,16 +126,13 @@ npm install
 npx playwright install chromium
 ```
 
-(If `npx playwright install --with-deps` is unavailable in your environment because it
-needs `sudo`, installing just the browser binary as above is sufficient — DemoQA needs
-no special OS-level browser dependencies beyond what's already on most desktop Linux/
-macOS/Windows setups.)
+(`npx playwright install --with-deps` needs `sudo`; if that's unavailable, the browser
+binary alone is enough — DemoQA needs no extra OS-level dependencies.)
 
 ### Configuration
 
-Both UI and API tests default to `https://demoqa.com`. To point at a different
-environment, set `UI_BASE_URL`/`API_BASE_URL` as shell environment variables when
-invoking a script — no config file or extra dependency needed:
+Both projects default to `https://demoqa.com`. Point at a different environment via env
+vars — no config file needed:
 
 ```bash
 UI_BASE_URL=https://staging.example.com API_BASE_URL=https://staging.example.com npm test
@@ -181,6 +142,7 @@ UI_BASE_URL=https://staging.example.com API_BASE_URL=https://staging.example.com
 
 ```bash
 npm test              # run everything (ui + api projects)
+npm run test:smoke    # smoke suite only — see below
 npm run test:ui       # UI tests only, headless Chromium
 npm run test:api      # API tests only, no browser
 npm run test:headed   # UI tests with a visible browser window
@@ -188,5 +150,27 @@ npm run report        # open the last HTML report
 npm run typecheck     # tsc --noEmit
 ```
 
-Test artifacts (traces, screenshots, videos on failure) are written to
-`test-results/`, and the HTML report to `playwright-report/`; both are gitignored.
+### Smoke suite
+
+10 of the 27 tests are tagged `@smoke` (5 UI, 5 API) — a fast, broad check that the app
+and API are fundamentally working: catalogue browsing, navigation, login, the core
+add-to-collection write path, and an auth guard, plus the API equivalents (create user,
+generate token, reject without a token, catalogue schema, add a book). Runs in ~30s.
+
+```bash
+npm run test:smoke                        # both projects
+npx playwright test --project=ui --grep @smoke   # UI-only smoke
+```
+
+Tags are set via Playwright's `test(title, { tag: '@smoke' }, fn)` option, so
+`--grep @smoke` filters by tag regardless of project.
+
+### Continuous Integration
+
+[`.github/workflows/smoke.yml`](./.github/workflows/smoke.yml) runs the smoke suite on
+every push to `main`/`dev` and on pull requests into `main` (plus manual triggers via
+`workflow_dispatch`). It installs dependencies with `npm ci`, installs the Chromium
+browser, runs `npm run test:smoke`, and uploads the HTML report as a build artifact.
+
+Test artifacts (traces, screenshots, videos) go to `test-results/`; the HTML report to
+`playwright-report/` — both gitignored.

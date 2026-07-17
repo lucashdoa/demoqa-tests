@@ -4,7 +4,7 @@ import type { AddBookResponse, ApiErrorResponse, BooksListResponse } from '../..
 const KNOWN_ISBN = '9781449325862';
 
 // TC31 — BookStore API GET /BookStore/v1/Books: full catalogue returned with correct schema.
-test('TC31 - full catalogue is returned with the correct schema', async ({ bookStoreApi }) => {
+test('TC31 - full catalogue is returned with the correct schema', { tag: '@smoke' }, async ({ bookStoreApi }) => {
   const res = await bookStoreApi.getAllBooks();
   expect(res.status()).toBe(200);
 
@@ -49,7 +49,7 @@ test('TC33 - an unknown ISBN returns 400', async ({ bookStoreApi }) => {
 });
 
 // TC34 — BookStore API POST /BookStore/v1/Books: a book can be added to an authorized user's collection.
-test("TC34 - a book can be added to an authorized user's collection", async ({
+test("TC34 - a book can be added to an authorized user's collection", { tag: '@smoke' }, async ({
   testUser,
   bookStoreApi,
   accountApi,

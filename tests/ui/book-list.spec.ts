@@ -4,7 +4,7 @@ import { BookDetailPage } from '../../pages/BookDetailPage.js';
 import type { BooksListResponse } from '../../types/index.js';
 
 // TC1 — Book Store (/books): book list loads with all catalogue books and correct columns.
-test('TC1 - book list loads with all catalogue books and correct columns', async ({
+test('TC1 - book list loads with all catalogue books and correct columns', { tag: '@smoke' }, async ({
   page,
   bookStoreApi,
 }) => {
@@ -38,7 +38,7 @@ test('TC2 - search filters the book list by title', async ({ page }) => {
 });
 
 // TC5 — Book Store (/books): clicking a book title navigates to its detail page.
-test('TC5 - clicking a book title navigates to its detail page', async ({ page }) => {
+test('TC5 - clicking a book title navigates to its detail page', { tag: '@smoke' }, async ({ page }) => {
   const booksPage = new BooksPage(page);
   await booksPage.goto();
 

@@ -7,7 +7,7 @@ import type {
 } from '../../types/index.js';
 
 // TC21 — Account API POST /Account/v1/User: a new user can be created successfully.
-test('TC21 - a new user can be created successfully', async ({ accountApi }) => {
+test('TC21 - a new user can be created successfully', { tag: '@smoke' }, async ({ accountApi }) => {
   const username = uniqueUsername();
   const password = validPassword();
 
@@ -25,7 +25,7 @@ test('TC21 - a new user can be created successfully', async ({ accountApi }) => 
 });
 
 // TC24 — Account API POST /Account/v1/GenerateToken: valid credentials return a usable token.
-test('TC24 - valid credentials return a usable token', async ({ accountApi }) => {
+test('TC24 - valid credentials return a usable token', { tag: '@smoke' }, async ({ accountApi }) => {
   const username = uniqueUsername();
   const password = validPassword();
   const created = (await (await accountApi.createUser(username, password)).json()) as CreateUserResponse;
@@ -117,7 +117,7 @@ test('TC30 - an authorized user can delete their own account', async ({ accountA
 });
 
 // TC29 — Account API GET /Account/v1/User/{UUID}: rejected without a valid token.
-test('TC29 - GET user is rejected without a valid token', async ({ accountApi }) => {
+test('TC29 - GET user is rejected without a valid token', { tag: '@smoke' }, async ({ accountApi }) => {
   const resNoAuth = await accountApi.getUser('00000000-0000-0000-0000-000000000000');
   expect(resNoAuth.status()).toBe(401);
   const bodyNoAuth = (await resNoAuth.json()) as ApiErrorResponse;

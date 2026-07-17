@@ -4,6 +4,7 @@
   "description": "Playwright + TypeScript UI & API test automation framework for the DemoQA Book Store application",
   "scripts": {
     "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
     "test:ui": "playwright test --project=ui",
     "test:api": "playwright test --project=api",
     "test:headed": "playwright test --project=ui --headed",

@@ -8,7 +8,7 @@ const BOOK_A = { isbn: '9781449325862', title: 'Git Pocket Guide' };
 const BOOK_B = { isbn: '9781449331818', title: 'Learning JavaScript Design Patterns' };
 
 // TC13 — Book Detail (authenticated): a logged-in user can add a book to their collection.
-test('TC13 - logged-in user can add a book to their collection', async ({
+test('TC13 - logged-in user can add a book to their collection', { tag: '@smoke' }, async ({
   loggedInPage,
 }) => {
   const detailPage = new BookDetailPage(loggedInPage);
@@ -121,7 +121,7 @@ test('TC19 - logout ends the session', async ({ loggedInPage }) => {
 });
 
 // TC20 — Profile (/profile): direct navigation while logged out does not show an authenticated view.
-test('TC20 - direct navigation to /profile while logged out does not show an authenticated view', async ({
+test('TC20 - direct navigation to /profile while logged out does not show an authenticated view', { tag: '@smoke' }, async ({
   page,
 }) => {
   const profilePage = new ProfilePage(page);
